@@ -19,11 +19,6 @@ output "label_colors" {
   value       = local.label_colors
 }
 
-output "label_colors" {
-  description = "Map of standard GitHub label hex colors (without #)"
-  value       = local.label_colors
-}
-
 output "LABEL_COLOR_RED" {
   description = "Red color (d73a4a)"
   value       = local.label_colors.LABEL_COLOR_RED
