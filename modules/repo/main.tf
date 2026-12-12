@@ -285,3 +285,18 @@ resource "github_actions_secret" "from_user" {
   secret_name = each.key
   value       = each.value
 }
+
+resource "github_issue_labels" "labels" {
+  count = length(var.settings.labels) > 0 ? 1 : 0
+
+  repository = github_repository.repo.name
+
+  dynamic "label" {
+    for_each = var.settings.labels
+    content {
+      name        = label.value.name
+      description = label.value.description
+      color       = trimprefix(label.value.color, "#")
+    }
+  }
+}
