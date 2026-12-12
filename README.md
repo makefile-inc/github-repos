@@ -37,7 +37,7 @@ Checkout to target version:
 ```bash
 pushd .
 cd makefile-github-repos
-git fetch -a && git checkout v0.12.0
+git fetch -a && git checkout v0.13.0
 git submodule update --recursive --init 
 popd
 ```
@@ -65,7 +65,7 @@ include $(CURDIR)/makefile-github-repos/include.mk.inc
 ## Update as submodule
 
 ```bash
-make common/git/submodule/upgrade SUBMODULE_DIR="makefile-github-repos" CHECKOUT_TO="v0.12.0"
+make common/git/submodule/upgrade SUBMODULE_DIR="makefile-github-repos" CHECKOUT_TO="v0.13.0"
 ```
 
 or to latest tag:
@@ -86,7 +86,7 @@ or manually:
 ```bash
 pushd .
 cd makefile-github-repos
-git fetch -a && git checkout v0.12.0
+git fetch -a && git checkout v0.13.0
 git submodule update --recursive
 popd
 ```
@@ -174,6 +174,7 @@ This module:
 - protect default branch from `force push` and `deletion` 
 - protect all `v*` tags from `update` and `deletion` 
 - add variables and secrets for repo
+- synchronize labels for issues and pull requests
 - enable `github actions` debug
 - protect additional branches and tags with same rules for default branch and `v*` tags.
 
@@ -222,7 +223,7 @@ Module take next variables:
   - `enable_debug_actions` **(`bool`, Optional, default - `false`)** - enable debug for `github actions` (set `ACTIONS_STEP_DEBUG` variable to `true`)
   - `variables` **(`map(string)`, Optional, default - `{}`)** - set variables for repo
   - `secrets` **(`map(string)`, Optional, default - `{}`)** - set secrets for repo.
-    If use in `makefile-inc/gitub-repos` please **not pass** directly!
+    If use in `makefile-inc/github-repos` please **not pass** directly!
     Use `./organizations/ORG/repos.secrets.tf` => `local.secrets` (this file will encrypted with `git-crypt`)
   - `immutable_tags` **(`set(string)`, Optional, default - `[]`)** - additional tags patters that restricted update and delete.
     By default all `v.*` tags restricted.
@@ -235,10 +236,36 @@ Module take next variables:
     Pattern docs:
        - https://ruby-doc.org/core-2.5.1/File.html#method-c-fnmatch
        - https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository#using-fnmatch-syntax
+  - `labels` **(`set(object)`, Optional, default - `[]`)** - list of labels for issues and pull requests. If empty, labels are not managed by module.
+    Object attributes:
+    - `name` **(`string`, Required)** - label name (must be unique in set)
+    - `description` **(`string`, Optional, default - `""`)** - label description
+    - `color` **(`string`, Required)** - 6-character hex color code (with or without `#`).
+      You can use predefined color constants from `module.const.LABEL_COLOR_*` (e.g., `module.const.LABEL_COLOR_RED`, `module.const.LABEL_COLOR_GREEN`, `module.const.LABEL_COLOR_BLUE`, etc.)
 - `have_paid_plan` **(`bool`, Optional, default - `false`)** - Apply paid features (like rulesets) for private repos.
 
 We are using settings as standalone object, not separated variables for using maps of repositories
 and simple usage in organizations root modules.
+
+#### Opentofu (terraform) constants module
+
+This repo also provides constants module placed [here](./modules/constants/) and automatically included in organization template as `module.const`.
+
+It exports predefined hex colors (without `#`) for repository labels via individual outputs (`module.const.LABEL_COLOR_*`) and as a single map (`module.const.label_colors`):
+
+| Output name | Hex value | Color preview | Typical usage |
+| :--- | :--- | :--- | :--- |
+| `LABEL_COLOR_RED` | `d73a4a` | `#d73a4a` (Red) | Bugs, critical errors |
+| `LABEL_COLOR_DARK_RED` | `b60205` | `#b60205` (Dark Red) | Blockers, security issues |
+| `LABEL_COLOR_ORANGE` | `d93f0b` | `#d93f0b` (Orange) | High priority, breaking changes |
+| `LABEL_COLOR_YELLOW` | `fbca04` | `#fbca04` (Yellow) | Warnings, needs attention |
+| `LABEL_COLOR_GREEN` | `0e8a16` | `#0e8a16` (Green) | New features, ready to merge |
+| `LABEL_COLOR_LIGHT_GREEN` | `a2eeef` | `#a2eeef` (Cyan / Light Green) | Enhancements, improvements |
+| `LABEL_COLOR_BLUE` | `0075ca` | `#0075ca` (Blue) | Documentation, general tasks |
+| `LABEL_COLOR_DARK_BLUE` | `1d76db` | `#1d76db` (Dark Blue) | Refactoring, infrastructure |
+| `LABEL_COLOR_PURPLE` | `7057ff` | `#7057ff` (Purple) | Releases, dependencies |
+| `LABEL_COLOR_PINK` | `d876e3` | `#d876e3` (Pink) | Questions, discussions |
+| `LABEL_COLOR_GRAY` | `cfd3d7` | `#cfd3d7` (Gray) | Duplicates, wontfix, invalid |
 
 #### Opentofu (terraform) module. Usage
 
@@ -502,10 +529,13 @@ For import these repositories you need:
     ``` 
   - `./organizations/github-user/import.tf` added with run `gh/infra/organizations/add` target with param `WITH_IMPORT=true`.
     **THIS FILE SHOULD NOT BE CHANGED!**
-- In current import realization you can import `repos` `variables` (with `enable_debug_actions` setting) and `secrets`.
+- In current import realization you can import `repos`, `variables` (with `enable_debug_actions` setting) and `secrets`.
   **Rulesets created by hand does not support!**
-  We can add another settings, like `immutable_tags` and `keep_branches` or change description safe,
+  We can add another settings, like `immutable_tags`, `keep_branches` and `labels` or change description safe,
   but we recommend change another settings or change values and secrets after import.
+- **WARNING about `labels` during import!** `github_issue_labels` manages labels authoritatively by repository name and does not require an `import` block.
+  If you keep `labels` empty (default `[]`), existing repository labels will not be touched.
+  If you set `labels` during or after import, all existing labels in the repository (including default GitHub labels) will be replaced by the specified list on `gh/infra/sync`.
 - **WARNING** All secrets and variables in variable **should be added**, to prevent lost them in tofu state! 
 - After add files above run:
   ```bash
@@ -639,7 +669,7 @@ git branch -m main
 git submodule add git@github.com:makefile-inc/github-repos.git makefile-github-repos
 pushd .
 cd makefile-github-repos
-git fetch -a && git checkout v0.12.0
+git fetch -a && git checkout v0.13.0
 git submodule update --recursive --init 
 popd
 echo 'include $(CURDIR)/makefile-github-repos/include.mk.inc' > Makefile
@@ -656,7 +686,7 @@ git checkout -b add-github-repos-module
 git submodule add git@github.com:makefile-inc/github-repos.git makefile-github-repos
 pushd .
 cd makefile-github-repos
-git fetch -a && git checkout v0.12.0
+git fetch -a && git checkout v0.13.0
 git submodule update --recursive --init 
 popd
 echo 'include $(CURDIR)/makefile-github-repos/include.mk.inc' > Makefile

@@ -40,6 +40,14 @@ variable "settings" {
     #   https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository#using-fnmatch-syntax
     keep_branches = optional(set(string), [])
 
+    # Issue and PR labels
+    labels = optional(set(object({
+      name        = string
+      description = optional(string, "")
+      color       = string
+    })), [])
+
+
     # Protect push to repo in all branches
     # Pass not null if need enable protection
     # and list of user can always bypass protection
@@ -58,6 +66,16 @@ variable "settings" {
     #   all = optional(set(string), [])
     # }))
   })
+
+  validation {
+    condition     = length(var.settings.labels) == length(distinct([for l in var.settings.labels : l.name]))
+    error_message = "Label names in settings.labels must be unique."
+  }
+
+  validation {
+    condition     = alltrue([for l in var.settings.labels : can(regex("^#?[0-9a-fA-F]{6}$", l.color))])
+    error_message = "Label color must be a valid 6-character hex code (e.g., \"d73a4a\" or \"#d73a4a\")."
+  }
 
   description = "Settings objects to repo"
 }

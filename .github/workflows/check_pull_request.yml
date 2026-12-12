@@ -1,0 +1,33 @@
+name: Check pull request
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+jobs:
+  tag:
+    name: "Check tag incremented in README"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+    - &checkout_step
+      name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        submodules: "recursive"
+        ref: ${{ github.event.pull_request.head.sha }}
+
+    - name: Get PR labels
+      id: labels
+      uses: joerick/pr-labels-action@0543b277721e852d821c6738d449f2f4dea03d5f #v1.0.9
+    
+    - name: "Check"
+      if: contains(steps.labels.outputs.labels, ' skip-check-tag ') == false
+      env:
+        TAG_COUNT: "5"
+        # ADDITIONAL_README_FILES: ".github/actions/1/README.md=1,.github/actions/1/README.md=5"
+      run: make makefile.inc/readme/check/tag-incremented
